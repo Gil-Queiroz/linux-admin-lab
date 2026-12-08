@@ -1,6 +1,6 @@
 # linux-admin-lab
 
-Laboratório de administração Linux: dois servidores (Debian e Rocky Linux) montados e operados como se fossem de produção. Projeto em andamento, com entrega prevista até 25/10/2026.
+Laboratório de administração Linux: dois servidores (Debian e Rocky Linux) montados e operados como se fossem de produção. Projeto em andamento, com entrega prevista até 10/01/2027.
 
 ## Objetivo
 
