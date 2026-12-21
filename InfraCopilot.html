@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InfraCopilot • Laboratório de filas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui;color:#182e3b;background:#f1f5f6}
+main,header div{width:min(1100px,92%);margin:auto}header{background:#102937;color:white;padding:17px 0}
+header div,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header strong{font-size:21px;letter-spacing:-.7px}header small{color:#a5efdf}
+h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1px;margin:27px 0 5px;line-height:1.2}
+h2{font-size:20px;margin:0 0 10px}p{margin:5px 0 15px;color:#455e6a}small,.label{font-size:13px;color:#526873}
+nav{justify-content:flex-start;margin:21px 0 16px;gap:7px}
+button,select{font:inherit;font-size:14px;font-weight:600;border-radius:8px;background:white;border:1px solid #bdd0d6;padding:10px 14px;cursor:pointer;color:#264857}
+button:hover{border-color:#007467}button[aria-pressed=true],.primary{background:#006c61;border-color:#006c61;color:white}
+.layout{display:grid;grid-template-columns:1.45fr 1fr;gap:17px}
+article,aside,details{background:white;border:1px solid #d8e4e7;border-radius:15px;padding:22px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:17px 0}.metrics div{background:#f1f6f7;padding:10px;border-radius:8px}
+b{display:block;font-size:23px}svg{width:100%;display:block}svg text{font:13px system-ui;fill:#526873}
+aside{border-top:4px solid #007b6f}aside h2{margin-top:10px;font-size:23px}
+.tag{font-size:12px;font-weight:700;letter-spacing:1px;color:#006c61;text-transform:uppercase}
+#answer{margin:12px 0;background:#eaf7f3;padding:12px;border-radius:8px}
+hr{border:none;border-bottom:1px solid #dae4e6;margin:18px 0}
+select{width:100%;margin:0 0 12px}details{margin-top:16px}summary{cursor:pointer;font-weight:650}
+textarea,input{padding:11px;border:1px solid #adc3cd;width:100%;border-radius:6px;margin:6px 0 10px;font-size:15px}
+footer{padding:19px 0 30px;color:#526873;font-size:13px}
+@media(max-width:770px){.layout{grid-template-columns:1fr}article,aside,details{padding:14px}.metrics div{padding:5px}b{font-size:19px}.metrics small{font-size:11px}nav button{padding:8px}header div{gap:3px}}
+</style>
+<header><div><strong>∿ &nbsp;InfraCopilot</strong><small id="mode"></small></div></header>
+<main><h1>O serviço está processando a fila?</h1><p>Escolha um cenário, observe os contadores e faça seu diagnóstico antes de ver a resposta.</p>
+<nav id="cases" aria-label="Cenários"></nav>
+<section class="layout"><article><div class="line"><span class="tag">Telemetria</span><small id="period"></small></div>
+<div class="metrics"><div><small>Processo</small><b id="status"></b></div><div><small>Pendentes</small><b id="pending"></b></div><div><small>Concluídos¹</small><b id="done"></b></div></div>
+<div class="line"><small style="color:#006c61">● Pendentes</small><small style="color:#975115">◆ Conclusões no intervalo</small></div>
+<svg id="chart" viewBox="0 0 500 204" role="img" aria-label="Evolução da fila e conclusões por intervalo"></svg>
+<small>¹ Diferença entre o último e o primeiro contador. Uma queda impede o cálculo confiável. Veja os valores na tabela abaixo.</small>
+</article>
+<aside><span class="tag">Sua investigação</span><h2 id="ticket"></h2>
+<label for="guess"><small>O que indicam as métricas?</small></label>
+<select id="guess"><option value="">Escolha uma hipótese</option><option value="ativo">Com progresso</option><option value="acumulo">Acúmulo com progresso</option><option value="indefinido">Dados insuficientes</option><option value="ocioso">Fila vazia</option><option value="parado">Sem progresso</option><option value="offline">Serviço inativo</option></select>
+<button class="primary" id="check">Conferir diagnóstico</button>
+<div id="answer" role="status" hidden></div>
+<hr><span class="tag">Triagem de texto · TF-IDF</span><h2 id="route"></h2><small id="scores"></small><p style="font-size:14px">A semelhança com exemplos anteriores sugere uma equipe. Ela não determina a causa da falha.</p>
+</aside></section>
+<details><summary>Ver amostras e calcular o progresso</summary><p>Subtraia o total anterior do total atual. Exemplo: 134 − 129 = 5 tarefas concluídas no intervalo. O primeiro ponto não tem intervalo anterior.</p><pre style="overflow:auto" id="table"></pre></details>
+<details id="custom" hidden><summary>Testar outro chamado pela API local</summary><p>Use apenas dados fictícios. Uma linha por amostra, com minuto, pendentes, total concluído e ativo (0 ou 1).</p>
+<label>Texto<input maxlength="500" id="subject"></label><label>Amostras<textarea rows="6" id="data"></textarea></label>
+<button id="run" class="primary">Analisar amostras</button><p id="error" role="alert"></p></details>
+<details><summary>Desafio de entrevista</summary><p>Compare Integração e Pico de entrada. Ambos terminam com 18 itens pendentes. O que muda na sua investigação? Depois veja Reinício e explique por que subtrair o primeiro contador do último produziria uma conclusão incorreta.</p></details>
+<footer>Gilberto Queiroz · InfraCopilot v0.1 · Dados sintéticos · Nenhuma ação é executada nos servidores.</footer>
+</main>
+<script>
+const samples=[{"nome": "Integração", "texto": "O ERP parou de processar pedidos", "amostras": [[0, 4, 120, 1], [1, 7, 120, 1], [2, 9, 120, 1], [3, 12, 120, 1], [4, 15, 120, 1], [5, 18, 120, 1]], "resultado": {"codigo": "parado", "titulo": "Sem progresso", "motivo": "A fila permaneceu com trabalho pendente e o contador não avançou. O processo ativo não prova que o consumidor consegue concluir tarefas. Confira o último sucesso, os erros e a disponibilidade do destino antes de intervir.", "triagem": {"fila": "erp", "acao_sugerida": "Conferir fila, logs e último processamento.", "similaridades": {"infra": 0.0, "erp": 0.919, "acesso": 0.0}}}}, {"nome": "Sem demanda", "texto": "O painel está quieto", "amostras": [[0, 0, 120, 1], [1, 0, 120, 1], [2, 0, 120, 1], [3, 0, 120, 1], [4, 0, 120, 1], [5, 0, 120, 1]], "resultado": {"codigo": "ocioso", "titulo": "Fila vazia", "motivo": "Não há pendências na última amostra. Se eram esperadas entradas, confira também o produtor da fila.", "triagem": {"fila": "revisao", "acao_sugerida": "Pedir contexto e encaminhar para análise humana.", "similaridades": {"infra": 0.0, "erp": 0.0, "acesso": 0.0}}}}, {"nome": "Pico de entrada", "texto": "Fila de integração crescendo", "amostras": [[0, 4, 120, 1], [1, 7, 121, 1], [2, 9, 123, 1], [3, 12, 127, 1], [4, 15, 129, 1], [5, 18, 134, 1]], "resultado": {"codigo": "acumulo", "titulo": "Acúmulo com progresso", "motivo": "Houve conclusões, mas a fila cresceu no último intervalo. Compare a taxa de entrada com a capacidade de processamento e confira a idade do item mais antigo.", "triagem": {"fila": "erp", "acao_sugerida": "Conferir fila, logs e último processamento.", "similaridades": {"infra": 0.0, "erp": 0.682, "acesso": 0.0}}}}, {"nome": "Reinício", "texto": "Mudança no servidor linux", "amostras": [[0, 8, 120, 1], [1, 8, 120, 1], [2, 8, 0, 1], [3, 8, 0, 1], [4, 8, 0, 1], [5, 8, 0, 1]], "resultado": {"codigo": "indefinido", "titulo": "Dados insuficientes", "motivo": "A série é curta, tem lacunas, teve queda do contador ou não mostra cinco minutos contínuos de pendências sem progresso. Recolha outra janela antes de concluir.", "triagem": {"fila": "infra", "acao_sugerida": "Conferir métricas e estado dos serviços.", "similaridades": {"infra": 0.63, "erp": 0.0, "acesso": 0.0}}}}, {"nome": "Recuperação", "texto": "O ERP voltou a processar pedidos", "amostras": [[0, 18, 120, 1], [1, 16, 122, 1], [2, 13, 125, 1], [3, 11, 127, 1], [4, 9, 129, 1], [5, 4, 134, 1]], "resultado": {"codigo": "ativo", "titulo": "Com progresso", "motivo": "O contador avançou no último intervalo. Isso não garante que todos os itens tenham sido processados ou que o prazo tenha sido cumprido.", "triagem": {"fila": "erp", "acao_sugerida": "Conferir fila, logs e último processamento.", "similaridades": {"infra": 0.0, "erp": 0.796, "acesso": 0.0}}}}];
+const el=id=>document.getElementById(id);
+const online=location.protocol.startsWith('http');
+el('mode').textContent=online?'Laboratório • API local':'Laboratório • Demonstração offline';
+el('custom').hidden=!online;
+let current;
+const names={erp:'Sistemas ERP',infra:'Infraestrutura',acesso:'Acessos',revisao:'Revisão humana'};
+function draw(rows){
+ const diff=rows.map((r,i)=>i&&r[2]>=rows[i-1][2]?r[2]-rows[i-1][2]:null);
+ const max=Math.ceil(Math.max(4,...rows.map(r=>r[1]),...diff)/4)*4;
+ const x=i=>42+430*i/Math.max(rows.length-1,1),y=v=>164-142*v/max;
+ let plot='';
+ for(let i=0;i<=4;i++){const n=max*i/4;plot+='<path stroke="#dbe6eb" d="M42 '+y(n)+'h430"/><text x="35" text-anchor="end" y="'+(y(n)+5)+'">'+n+'</text>'}
+ rows.forEach((r,i)=>{
+ const a=x(i),b=y(r[1]);
+ if(i)plot+='<path stroke="#00796b" stroke-width="3" d="M'+x(i-1)+' '+y(rows[i-1][1])+'L'+a+' '+b+'"/>';
+ plot+='<circle cx="'+a+'" cy="'+b+'" r="4" fill="#00796b"/>';
+ if(diff[i]!==null)plot+='<path fill="#bd681b" d="M'+a+' '+(y(diff[i])-5)+'l5 5 -5 5 -5 -5Z"/>';
+ if(i%Math.ceil(rows.length/7)===0)plot+='<text x="'+a+'" y="190" text-anchor="middle">+'+(r[0]-rows[0][0])+' min</text>';
+ });
+ el('chart').innerHTML=plot;
+ el('done').textContent=diff.slice(1).includes(null)||rows.length<2?'—':rows.at(-1)[2]-rows[0][2];
+}
+function show(c){
+ current=c;const rows=c.amostras,last=rows.at(-1),t=c.resultado.triagem;
+ [...el('cases').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===c.nome));
+ el('ticket').textContent=c.texto||'Chamado sem descrição';el('guess').value='';el('answer').hidden=true;
+ el('status').textContent=last[3]?'Ativo':'Inativo';el('pending').textContent=last[1];
+ el('period').textContent=rows.length+' amostras • '+(last[0]-rows[0][0])+' min';
+ el('table').textContent='Minuto   Pendentes   Total concluído   Ativo\n'+rows.map(r=>r.map((v,i)=>String(v).padEnd([9,12,18,5][i])).join('')).join('\n');
+ el('subject').value=c.texto;el('data').value=rows.map(r=>r.join(',')).join('\n');
+ el('route').textContent=names[t.fila];el('scores').textContent=Object.entries(t.similaridades).map(([k,v])=>names[k]+' '+v.toFixed(2)).join(' · ');draw(rows);
+}
+samples.forEach(c=>{const b=document.createElement('button');b.textContent=c.nome;b.onclick=()=>show(c);el('cases').append(b)});
+el('check').onclick=()=>{const a=el('answer'),r=current.resultado,v=el('guess').value;a.hidden=false;
+ a.textContent=v?(v===r.codigo?'Acertou! ':'Revise sua hipótese. ')+r.titulo+'. '+r.motivo:'Escolha uma hipótese acima.'};
+el('run').onclick=async()=>{
+ el('error').textContent='';
+ try{
+ const amostras=el('data').value.trim().split('\n').map(line=>line.split(',').map(v=>/^\d+$/.test(v.trim())?Number(v):null));
+ const texto=el('subject').value;
+ const response=await fetch('/analisar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amostras,texto})});
+ const resultado=await response.json();
+ if(!response.ok)throw Error(typeof resultado.detail==='string'?resultado.detail:'Confira as linhas e os números das amostras.');
+ show({amostras,texto,resultado});el('ticket').scrollIntoView();
+ }catch(e){el('error').textContent=e.message}
+};show(samples[0]);
+</script></html>

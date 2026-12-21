@@ -1,5 +1,7 @@
 # Operações de TI e triagem de chamados
 
+**[InfraCopilot · Abrir o projeto e as aulas práticas](infracopilot/)** — Compare dois incidentes com 18 pendências, investigue o progresso e teste a triagem com a API FastAPI. [Demonstração para baixar](https://raw.githubusercontent.com/Gil-Queiroz/linux-admin-lab/main/InfraCopilot.html)
+
 Laboratório de infraestrutura Linux e suporte a sistemas. Três exercícios reproduzíveis com Bash, Python e SQLite. Os chamados e pedidos são fictícios. Nenhum exercício exige credenciais, conexão com serviços externos ou acesso de administrador.
 
 | Pergunta | Experimento | Resultado observado |
